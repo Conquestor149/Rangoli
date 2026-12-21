@@ -1,0 +1,2 @@
+import {NextResponse} from 'next/server';import {adminDb} from '@/lib/supabase';import {initialProducts} from '@/lib/catalog';
+export async function GET(){try{const {data,error}=await adminDb().from('products').select('*').eq('availability',true).order('display_order');if(error)throw error;return NextResponse.json({products:data?.length?data:initialProducts});}catch{return NextResponse.json({products:initialProducts});}}
