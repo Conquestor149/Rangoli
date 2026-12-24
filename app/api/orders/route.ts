@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
     });
 
     const subtotal = orderItems.reduce((sum, item) => sum + item.item_total, 0);
-    const discount = subtotal > 5000 ? subtotal * 0.10 : subtotal > 2000 ? subtotal * 0.05 : 0;
+    const discount = subtotal > 5000 ? subtotal * 0.10 : subtotal > 2500 ? subtotal * 0.05 : 0;
     const finalAmount = subtotal - discount;
     const orderNumber = `RM-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
