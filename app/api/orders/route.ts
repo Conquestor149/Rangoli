@@ -1,2 +1,182 @@
-import {NextRequest,NextResponse} from 'next/server';import {adminDb} from '@/lib/supabase';import {initialProducts} from '@/lib/catalog';import {Resend} from 'resend';
-export async function POST(req:NextRequest){try{const body=await req.json();const c=body.customer;const items=body.items;if(!c?.name||!/^\+?[0-9\s-]{10,15}$/.test(c.mobile||'')||!c.address||!Array.isArray(items)||!items.length)return NextResponse.json({error:'Please provide valid customer details and at least one product.'},{status:400});const db=adminDb();const ids=items.map((x:any)=>String(x.product_id));const {data:dbProducts,error}=await db.from('products').select('*').in('product_id',ids);if(error)throw error;const source=(dbProducts?.length?dbProducts:initialProducts);const orderItems=items.map((x:any)=>{const p=source.find((z:any)=>z.product_id===x.product_id);const q=Math.floor(Number(x.quantity));if(!p||p.availability===false||q<1||q>100)throw new Error('A selected product is unavailable or has an invalid quantity.');const unit=p.special_quantity&&p.special_price&&q>=p.special_quantity?p.special_price:p.regular_price;return {product_id:p.product_id,product_name_snapshot:p.product_name,product_size_snapshot:p.size,quantity:q,unit_price:unit,item_total:q*unit};});const subtotal=orderItems.reduce((a:any,b:any)=>a+b.item_total,0);const discount=subtotal>5000?subtotal*.10:subtotal>2000?subtotal*.05:0;const final_amount=subtotal-discount;const order_number=`RM-${new Date().getFullYear()}-${Math.random().toString(36).slice(2,8).toUpperCase()}`;const {data:customer,error:ce}=await db.from('customers').insert({customer_name:c.name,mobile:c.mobile,email:c.email||null,address:c.address,city:c.city,state:c.state,pincode:c.pincode}).select().single();if(ce)throw ce;const {data:order,error:oe}=await db.from('orders').insert({order_number,customer_id:customer.customer_id,subtotal,discount,final_amount,payment_method:body.payment_method||'UPI / Bank Transfer',payment_status:'Pending',order_status:'New Order',customer_notes:c.notes||''}).select().single();if(oe)throw oe;const {error:ie}=await db.from('order_items').insert(orderItems.map((x:any)=>({...x,order_id:order.order_id})));if(ie)throw ie;if(process.env.RESEND_API_KEY&&process.env.ORDER_NOTIFICATION_EMAIL){const resend=new Resend(process.env.RESEND_API_KEY);const detail=orderItems.map((x:any)=>`${x.product_id} | ${x.product_name_snapshot} | Qty ${x.quantity} | ₹${x.item_total}`).join('\n');await resend.emails.send({from:'Rangoli Mats <orders@resend.dev>',to:process.env.ORDER_NOTIFICATION_EMAIL,subject:`New Rangoli Mats order ${order_number}`,text:`New order received\n${order_number}\nCustomer: ${c.name}\nMobile: ${c.mobile}\nEmail: ${c.email||'-'}\nAddress: ${c.address}, ${c.city}, ${c.state} - ${c.pincode}\n\n${detail}\n\nSubtotal: ₹${subtotal}\nDiscount: ₹${discount}\nTotal: ₹${final_amount}\nPayment: ${body.payment_method}`});if(c.email)await resend.emails.send({from:'Rangoli Mats <orders@resend.dev>',to:c.email,subject:`Order received: ${order_number}`,text:`Hello ${c.name},\n\nThank you for your order. We have received ${order_number}. Total: ₹${final_amount}. We will contact you to confirm the order and offline payment details.\n\nRangoli Mats`});}return NextResponse.json({ok:true,order_number});}catch(e){console.error(e);return NextResponse.json({error:e instanceof Error?e.message:'Unable to place order. Please try again.'},{status:500});}}
+import { NextRequest, NextResponse } from 'next/server';
+import { adminDb } from '@/lib/supabase';
+import { Resend } from 'resend';
+
+export const dynamic = 'force-dynamic';
+
+type OrderItemInput = { product_id: string; quantity: number };
+type CustomerInput = {
+  name?: string;
+  mobile?: string;
+  email?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  notes?: string;
+};
+
+export async function POST(req: NextRequest) {
+  let customerId: string | undefined;
+  let orderId: string | undefined;
+
+  try {
+    const body = await req.json();
+    const c = body?.customer as CustomerInput | undefined;
+    const items = body?.items as OrderItemInput[] | undefined;
+
+    if (!c?.name?.trim()) {
+      return NextResponse.json({ error: 'Please enter your name.' }, { status: 400 });
+    }
+    if (!/^\+?[0-9\s-]{10,15}$/.test(c.mobile?.trim() || '')) {
+      return NextResponse.json({ error: 'Please enter a valid mobile number (10 to 15 digits).' }, { status: 400 });
+    }
+    if (!c.address?.trim()) {
+      return NextResponse.json({ error: 'Please enter your delivery address.' }, { status: 400 });
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+      return NextResponse.json({ error: 'Your cart is empty. Please add a product before placing an order.' }, { status: 400 });
+    }
+
+    const quantities = items.map((item) => Number(item.quantity));
+    if (items.some((item, i) => !item?.product_id || !Number.isInteger(quantities[i]) || quantities[i] < 1 || quantities[i] > 100)) {
+      return NextResponse.json({ error: 'One or more product quantities are invalid. Please review your cart.' }, { status: 400 });
+    }
+
+    const db = adminDb();
+    const ids = [...new Set(items.map((item) => String(item.product_id)))];
+    const { data: dbProducts, error: productError } = await db
+      .from('products')
+      .select('product_id, product_name, size, regular_price, special_quantity, special_price, availability')
+      .in('product_id', ids);
+
+    if (productError) {
+      console.error('Order product lookup failed:', productError);
+      throw new Error('We could not verify the products in your cart. Please try again.');
+    }
+    if (!dbProducts || dbProducts.length !== ids.length) {
+      return NextResponse.json({ error: 'One or more selected products could not be found. Please refresh the shop and try again.' }, { status: 400 });
+    }
+
+    const orderItems = items.map((item) => {
+      const p = dbProducts.find((product) => product.product_id === item.product_id);
+      const q = Number(item.quantity);
+      if (!p || !p.availability) {
+        throw new Error('A selected product is currently unavailable. Please refresh the shop and try again.');
+      }
+      const unit = p.special_quantity && p.special_price && q >= p.special_quantity
+        ? Number(p.special_price)
+        : Number(p.regular_price);
+      return {
+        product_id: p.product_id,
+        product_name_snapshot: p.product_name,
+        product_size_snapshot: p.size,
+        quantity: q,
+        unit_price: unit,
+        item_total: q * unit,
+      };
+    });
+
+    const subtotal = orderItems.reduce((sum, item) => sum + item.item_total, 0);
+    const discount = subtotal > 5000 ? subtotal * 0.10 : subtotal > 2000 ? subtotal * 0.05 : 0;
+    const finalAmount = subtotal - discount;
+    const orderNumber = `RM-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+    const { data: customer, error: customerError } = await db
+      .from('customers')
+      .insert({
+        customer_name: c.name.trim(),
+        mobile: c.mobile!.trim(),
+        email: c.email?.trim() || null,
+        address: c.address.trim(),
+        city: c.city?.trim() || null,
+        state: c.state?.trim() || null,
+        pincode: c.pincode?.trim() || null,
+      })
+      .select('customer_id')
+      .single();
+
+    if (customerError || !customer) {
+      console.error('Order customer insert failed:', customerError);
+      throw new Error('We could not save your contact details. Please try again.');
+    }
+    customerId = customer.customer_id;
+
+    const { data: order, error: orderError } = await db
+      .from('orders')
+      .insert({
+        order_number: orderNumber,
+        customer_id: customerId,
+        subtotal,
+        discount,
+        final_amount: finalAmount,
+        payment_method: body.payment_method || 'UPI / Bank Transfer',
+        payment_status: 'Pending',
+        order_status: 'New Order',
+        customer_notes: c.notes?.trim() || '',
+      })
+      .select('order_id')
+      .single();
+
+    if (orderError || !order) {
+      console.error('Order header insert failed:', orderError);
+      throw new Error('We could not create your order. Please try again.');
+    }
+    orderId = order.order_id;
+
+    const { error: itemsError } = await db
+      .from('order_items')
+      .insert(orderItems.map((item) => ({ ...item, order_id: orderId })));
+
+    if (itemsError) {
+      console.error('Order items insert failed:', itemsError);
+      throw new Error('We could not save all items in your order. Please try again.');
+    }
+
+    // Email is a notification only. A mail-provider failure must never turn a
+    // successfully saved order into a failed checkout response.
+    if (process.env.RESEND_API_KEY && process.env.ORDER_NOTIFICATION_EMAIL) {
+      try {
+        const resend = new Resend(process.env.RESEND_API_KEY);
+        const from = process.env.ORDER_FROM_EMAIL || 'Rangoli Mats <onboarding@resend.dev>';
+        const detail = orderItems
+          .map((item) => `${item.product_id} | ${item.product_name_snapshot} | Qty ${item.quantity} | ₹${item.item_total}`)
+          .join('\n');
+        await resend.emails.send({
+          from,
+          to: process.env.ORDER_NOTIFICATION_EMAIL,
+          subject: `New Rangoli Mats order ${orderNumber}`,
+          text: `New order received\n${orderNumber}\nCustomer: ${c.name}\nMobile: ${c.mobile}\nEmail: ${c.email || '-'}\nAddress: ${c.address}, ${c.city || ''}, ${c.state || ''} - ${c.pincode || ''}\n\n${detail}\n\nSubtotal: ₹${subtotal}\nDiscount: ₹${discount}\nTotal: ₹${finalAmount}\nPayment: ${body.payment_method || 'UPI / Bank Transfer'}`,
+        });
+        if (c.email) {
+          await resend.emails.send({
+            from,
+            to: c.email,
+            subject: `Order received: ${orderNumber}`,
+            text: `Hello ${c.name},\n\nThank you for your order. We have received ${orderNumber}. Total: ₹${finalAmount}. We will contact you to confirm the order and offline payment details.\n\nRangoli Mats`,
+          });
+        }
+      } catch (emailError) {
+        console.error('Order saved, but email notification failed:', emailError);
+      }
+    }
+
+    return NextResponse.json({ ok: true, order_number: orderNumber });
+  } catch (error) {
+    console.error('Place order failed:', error);
+
+    // Best-effort cleanup avoids leaving a partial order if an insert failed.
+    try {
+      const db = adminDb();
+      if (orderId) await db.from('orders').delete().eq('order_id', orderId);
+      if (customerId) await db.from('customers').delete().eq('customer_id', customerId);
+    } catch (cleanupError) {
+      console.error('Order cleanup failed:', cleanupError);
+    }
+
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Unable to place your order. Please try again.' },
+      { status: 500 }
+    );
+  }
+}
