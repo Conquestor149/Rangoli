@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
       const address = [c.address, c.city, c.state, c.pincode].filter(Boolean).join(', ');
       const detail = orderItems.map((item) =>
-        \`\${item.product_id} | \${item.product_name_snapshot} | Qty \${item.quantity} | \${money(item.item_total)}\`
+        `${item.product_id} | ${item.product_name_snapshot} | Qty ${item.quantity} | ${money(item.item_total)}`
       ).join('\n');
       const itemRows = orderItems.map((item) =>
         '<tr><td style="padding:12px 8px;border-bottom:1px solid #eee;"><b>' +
@@ -160,50 +160,50 @@ export async function POST(req: NextRequest) {
         item.quantity + '</td><td style="padding:12px 8px;text-align:right;border-bottom:1px solid #eee;">' +
         money(item.item_total) + '</td></tr>'
       ).join('');
-      const htmlEmail = (heading: string, intro: string, customerCopy: boolean) => \`
+      const htmlEmail = (heading: string, intro: string, customerCopy: boolean) => `
         <div style="margin:0;padding:24px 10px;background:#f6f3ee;font-family:Arial,Helvetica,sans-serif;color:#302820;">
           <div style="max-width:640px;margin:auto;background:#fff;border:1px solid #eee;border-radius:12px;overflow:hidden;">
             <div style="padding:24px 28px;background:#7b3f18;color:#fff;">
               <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;">Rangoli Mats</div>
-              <h1 style="font-size:24px;margin:8px 0 0;">\${heading}</h1>
+              <h1 style="font-size:24px;margin:8px 0 0;">${heading}</h1>
             </div>
             <div style="padding:26px 28px;">
-              <p style="line-height:1.6;">\${intro}</p>
+              <p style="line-height:1.6;">${intro}</p>
               <div style="padding:14px 16px;background:#faf6f1;border-radius:8px;margin:18px 0;">
                 <div style="font-size:11px;color:#777;text-transform:uppercase;">Order number</div>
-                <strong style="font-size:18px;">\${esc(orderNumber)}</strong>
+                <strong style="font-size:18px;">${esc(orderNumber)}</strong>
               </div>
               <h2 style="font-size:16px;margin:24px 0 8px;">Customer details</h2>
               <table role="presentation" style="width:100%;font-size:14px;border-collapse:collapse;">
-                <tr><td style="padding:6px 0;color:#777;width:120px;">Name</td><td>\${esc(c.name)}</td></tr>
-                <tr><td style="padding:6px 0;color:#777;">Phone</td><td>\${esc(c.mobile)}</td></tr>
-                <tr><td style="padding:6px 0;color:#777;">Email</td><td>\${esc(c.email)}</td></tr>
-                <tr><td style="padding:6px 0;color:#777;vertical-align:top;">Address</td><td>\${esc(address)}</td></tr>
-                <tr><td style="padding:6px 0;color:#777;">Payment</td><td>\${esc(body.payment_method)}</td></tr>
+                <tr><td style="padding:6px 0;color:#777;width:120px;">Name</td><td>${esc(c.name)}</td></tr>
+                <tr><td style="padding:6px 0;color:#777;">Phone</td><td>${esc(c.mobile)}</td></tr>
+                <tr><td style="padding:6px 0;color:#777;">Email</td><td>${esc(c.email)}</td></tr>
+                <tr><td style="padding:6px 0;color:#777;vertical-align:top;">Address</td><td>${esc(address)}</td></tr>
+                <tr><td style="padding:6px 0;color:#777;">Payment</td><td>${esc(body.payment_method)}</td></tr>
               </table>
               <h2 style="font-size:16px;margin:24px 0 8px;">Items ordered</h2>
               <table role="presentation" style="width:100%;font-size:14px;border-collapse:collapse;">
                 <thead><tr style="background:#faf6f1;"><th style="padding:10px;text-align:left;">Product</th><th style="padding:10px;">Qty</th><th style="padding:10px;text-align:right;">Amount</th></tr></thead>
-                <tbody>\${itemRows}</tbody>
+                <tbody>${itemRows}</tbody>
               </table>
               <table role="presentation" style="width:100%;margin-top:14px;border-collapse:collapse;font-size:14px;">
-                <tr><td style="padding:7px 0;color:#777;">Subtotal</td><td style="text-align:right;">\${money(subtotal)}</td></tr>
-                <tr><td style="padding:7px 0;color:#777;">Discount</td><td style="text-align:right;">− \${money(discount)}</td></tr>
-                <tr><td style="padding:13px 0;border-top:1px solid #ddd;font-weight:bold;font-size:17px;">Order total</td><td style="padding:13px 0;border-top:1px solid #ddd;text-align:right;font-weight:bold;font-size:17px;color:#7b3f18;">\${money(finalAmount)}</td></tr>
+                <tr><td style="padding:7px 0;color:#777;">Subtotal</td><td style="text-align:right;">${money(subtotal)}</td></tr>
+                <tr><td style="padding:7px 0;color:#777;">Discount</td><td style="text-align:right;">− ${money(discount)}</td></tr>
+                <tr><td style="padding:13px 0;border-top:1px solid #ddd;font-weight:bold;font-size:17px;">Order total</td><td style="padding:13px 0;border-top:1px solid #ddd;text-align:right;font-weight:bold;font-size:17px;color:#7b3f18;">${money(finalAmount)}</td></tr>
               </table>
-              <p style="margin-top:24px;line-height:1.6;">\${customerCopy ? 'We will contact you to confirm your order and offline payment details.' : 'Please contact the customer to confirm the order and payment.'}</p>
+              <p style="margin-top:24px;line-height:1.6;">${customerCopy ? 'We will contact you to confirm your order and offline payment details.' : 'Please contact the customer to confirm the order and payment.'}</p>
             </div>
             <div style="padding:16px 28px;background:#faf6f1;color:#777;font-size:12px;">Thank you for choosing Rangoli Mats.</div>
           </div>
-        </div>\`;
-      const ownerText = \`NEW ORDER RECEIVED\nOrder number: \${orderNumber}\n\nCUSTOMER DETAILS\nName: \${c.name}\nPhone: \${c.mobile}\nEmail: \${c.email}\nAddress: \${address}\nPayment: \${body.payment_method}\n\nITEMS ORDERED\n\${detail}\n\nSubtotal: \${money(subtotal)}\nDiscount: \${money(discount)}\nOrder total: \${money(finalAmount)}\`;
-      const customerText = \`Hello \${c.name},\n\nThank you for your order. We have received it successfully.\n\nORDER NUMBER: \${orderNumber}\n\nCUSTOMER DETAILS\nName: \${c.name}\nPhone: \${c.mobile}\nEmail: \${c.email}\nDelivery address: \${address}\nPayment method: \${body.payment_method}\n\nITEMS ORDERED\n\${detail}\n\nSubtotal: \${money(subtotal)}\nDiscount: \${money(discount)}\nOrder total: \${money(finalAmount)}\n\nWe will contact you to confirm your order and offline payment details.\n\nThank you,\nRangoli Mats\`;
+        </div>`;
+      const ownerText = `NEW ORDER RECEIVED\nOrder number: ${orderNumber}\n\nCUSTOMER DETAILS\nName: ${c.name}\nPhone: ${c.mobile}\nEmail: ${c.email}\nAddress: ${address}\nPayment: ${body.payment_method}\n\nITEMS ORDERED\n${detail}\n\nSubtotal: ${money(subtotal)}\nDiscount: ${money(discount)}\nOrder total: ${money(finalAmount)}`;
+      const customerText = `Hello ${c.name},\n\nThank you for your order. We have received it successfully.\n\nORDER NUMBER: ${orderNumber}\n\nCUSTOMER DETAILS\nName: ${c.name}\nPhone: ${c.mobile}\nEmail: ${c.email}\nDelivery address: ${address}\nPayment method: ${body.payment_method}\n\nITEMS ORDERED\n${detail}\n\nSubtotal: ${money(subtotal)}\nDiscount: ${money(discount)}\nOrder total: ${money(finalAmount)}\n\nWe will contact you to confirm your order and offline payment details.\n\nThank you,\nRangoli Mats`;
 
       try {
         const ownerResult = await resend.emails.send({
           from,
           to: process.env.ORDER_NOTIFICATION_EMAIL,
-          subject: \`New order received | \${orderNumber}\`,
+          subject: `New order received | ${orderNumber}`,
           text: ownerText,
           html: htmlEmail('New order received', 'A new order has been placed through the Rangoli Mats website.', false),
         });
@@ -217,9 +217,9 @@ export async function POST(req: NextRequest) {
         const customerResult = await resend.emails.send({
           from,
           to: c.email!,
-          subject: \`Your Rangoli Mats order confirmation | \${orderNumber}\`,
+          subject: `Your Rangoli Mats order confirmation | ${orderNumber}`,
           text: customerText,
-          html: htmlEmail('Order confirmation', \`Hello \${esc(c.name)}, thank you for placing your order. We have received it successfully.\`, true),
+          html: htmlEmail('Order confirmation', `Hello ${esc(c.name)}, thank you for placing your order. We have received it successfully.`, true),
         });
         if (customerResult.error) console.error('Resend rejected customer order confirmation:', customerResult.error);
         else console.info('Customer order confirmation accepted by Resend:', customerResult.data?.id);
