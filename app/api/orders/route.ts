@@ -211,7 +211,6 @@ export async function POST(req: NextRequest) {
         });
         if (ownerResult.error) console.error('Resend rejected owner order notification:', ownerResult.error);
         else console.info('Owner order notification accepted by Resend:', { id: ownerResult.data?.id, to: process.env.ORDER_NOTIFICATION_EMAIL });
-        else console.info('Owner order notification accepted by Resend:', ownerResult.data?.id);
       } catch (emailError) {
         console.error('Owner order notification failed:', emailError);
       }
@@ -226,7 +225,6 @@ export async function POST(req: NextRequest) {
         });
         if (customerResult.error) console.error('Resend rejected customer order confirmation:', customerResult.error);
         else console.info('Customer order confirmation accepted by Resend:', { id: customerResult.data?.id, to: c.email });
-        else console.info('Customer order confirmation accepted by Resend:', customerResult.data?.id);
       } catch (emailError) {
         console.error('Customer order confirmation failed:', emailError);
       }
