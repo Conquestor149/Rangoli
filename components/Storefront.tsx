@@ -15,15 +15,12 @@ export default function Storefront(){
  async function submitOrder(e:React.FormEvent){e.preventDefault();if(submitting)return;if(!lines.length){setNotice('Your cart is empty. Please add a product before placing an order.');return;}setSubmitting(true);setNotice('Submitting order…');const payload={customer,items:lines.map(p=>({product_id:p.product_id,quantity:p.quantity})),payment_method:customer.payment_method};try{const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json().catch(()=>({error:'The server returned an unreadable response. Please try again.'}));if(!r.ok)throw new Error(d.error||`Order could not be submitted (HTTP ${r.status}).`);setNotice(`Thank you! Your order ${d.order_number} has been received successfully. We will contact you by phone or WhatsApp shortly to confirm the order and payment details. Please keep your order number for reference.`);setCart({});setShowCheckout(false);}catch(err){setNotice(err instanceof Error?err.message:'Something went wrong. Please try again.');}finally{setSubmitting(false);}}
  const whatsappMessage=lines.length
   ? [
-    'Hello Arathi, I would like to enquire about the following Rangoli Mats:',
+    'Hello Arathi, my order details:',
     '',
-    ...lines.map(p=>`Product ID: ${p.product_id} | ${p.product_name} | Qty: ${p.quantity} | Cost: ${money(p.total)}`),
+    ...lines.map(p=>`${p.product_id} - ${money(p.total)}`),
     '',
-    `Subtotal: ${money(subtotal)}`,
     `Discount: ${money(discount)}`,
-    `Total Amount: ${money(total)}`,
-    '',
-    'Please confirm availability and delivery details.'
+    `Total: ${money(total)}`
    ].join('\\n')
   : 'Hello Arathi, I would like to enquire about Rangoli Mats.';
  const whatsapp=`https://wa.me/${(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER||'919052345402').replace(/\\D/g,'')}?text=${encodeURIComponent(whatsappMessage)}`;
