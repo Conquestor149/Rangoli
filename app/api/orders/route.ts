@@ -136,29 +136,47 @@ export async function POST(req: NextRequest) {
     // Email is a notification only. A mail-provider failure must never turn a
     // successfully saved order into a failed checkout response.
     if (process.env.RESEND_API_KEY && process.env.ORDER_NOTIFICATION_EMAIL) {
+      const resend = new Resend(process.env.RESEND_API_KEY);
+      const from = process.env.ORDER_FROM_EMAIL || 'Rangoli Mats <onboarding@resend.dev>';
+      const detail = orderItems
+        .map((item) => `${item.product_id} | ${item.product_name_snapshot} | Qty ${item.quantity} | ₹${item.item_total}`)
+        .join('\\n');
+
       try {
-        const resend = new Resend(process.env.RESEND_API_KEY);
-        const from = process.env.ORDER_FROM_EMAIL || 'Rangoli Mats <onboarding@resend.dev>';
-        const detail = orderItems
-          .map((item) => `${item.product_id} | ${item.product_name_snapshot} | Qty ${item.quantity} | ₹${item.item_total}`)
-          .join('\n');
-        await resend.emails.send({
+        const ownerResult = await resend.emails.send({
           from,
           to: process.env.ORDER_NOTIFICATION_EMAIL,
           subject: `New Rangoli Mats order ${orderNumber}`,
-          text: `New order received\n${orderNumber}\nCustomer: ${c.name}\nMobile: ${c.mobile}\nEmail: ${c.email || '-'}\nAddress: ${c.address}, ${c.city || ''}, ${c.state || ''} - ${c.pincode || ''}\n\n${detail}\n\nSubtotal: ₹${subtotal}\nDiscount: ₹${discount}\nTotal: ₹${finalAmount}\nPayment: ${body.payment_method || 'UPI / Bank Transfer'}`,
+          text: `New order received\\n${orderNumber}\\nCustomer: ${c.name}\\nMobile: ${c.mobile}\\nEmail: ${c.email || '-'}\\nAddress: ${c.address}, ${c.city || ''}, ${c.state || ''} - ${c.pincode || ''}\\n\\n${detail}\\n\\nSubtotal: ₹${subtotal}\\nDiscount: ₹${discount}\\nTotal: ₹${finalAmount}\\nPayment: ${body.payment_method || 'UPI / Bank Transfer'}`,
         });
-        if (c.email) {
-          await resend.emails.send({
+        if (ownerResult.error) {
+          console.error('Resend rejected owner order notification:', ownerResult.error);
+        } else {
+          console.info('Owner order notification accepted by Resend:', ownerResult.data?.id);
+        }
+      } catch (emailError) {
+        console.error('Owner order notification failed:', emailError);
+      }
+
+      if (c.email) {
+        try {
+          const customerResult = await resend.emails.send({
             from,
             to: c.email,
             subject: `Order received: ${orderNumber}`,
-            text: `Hello ${c.name},\n\nThank you for your order. We have received ${orderNumber}. Total: ₹${finalAmount}. We will contact you to confirm the order and offline payment details.\n\nRangoli Mats`,
+            text: `Hello ${c.name},\\n\\nThank you for your order. We have received ${orderNumber}. Total: ₹${finalAmount}. We will contact you to confirm the order and offline payment details.\\n\\nRangoli Mats`,
           });
+          if (customerResult.error) {
+            console.error('Resend rejected customer order confirmation:', customerResult.error);
+          } else {
+            console.info('Customer order confirmation accepted by Resend:', customerResult.data?.id);
+          }
+        } catch (emailError) {
+          console.error('Customer order confirmation failed:', emailError);
         }
-      } catch (emailError) {
-        console.error('Order saved, but email notification failed:', emailError);
       }
+    } else {
+      console.warn('Order saved, but email notifications are not configured. Check RESEND_API_KEY and ORDER_NOTIFICATION_EMAIL.');
     }
 
     return NextResponse.json({ ok: true, order_number: orderNumber });
