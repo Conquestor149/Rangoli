@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
 
     if (customerError || !customer) {
       console.error('Order customer insert failed:', customerError);
-      throw new Error('We could not save your contact details. Please try again.');
+      throw new Error(`Customer save failed: ${customerError?.message || 'Unknown database error'}${customerError?.code ? ` (code ${customerError.code})` : ''}`);
     }
     customerId = customer.customer_id;
 
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
 
     if (orderError || !order) {
       console.error('Order header insert failed:', orderError);
-      throw new Error('We could not create your order. Please try again.');
+      throw new Error(`Order save failed: ${orderError?.message || 'Unknown database error'}${orderError?.code ? ` (code ${orderError.code})` : ''}`);
     }
     orderId = order.order_id;
 
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
 
     if (itemsError) {
       console.error('Order items insert failed:', itemsError);
-      throw new Error('We could not save all items in your order. Please try again.');
+      throw new Error(`Order items save failed: ${itemsError.message}${itemsError.code ? ` (code ${itemsError.code})` : ''}`);
     }
 
     // Email is a notification only. A mail-provider failure must never turn a
