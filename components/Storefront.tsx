@@ -21,7 +21,7 @@ export default function Storefront(){
     '',
     `Discount: ${money(discount)}`,
     `Total: ${money(total)}`
-   ].join('\\n')
+   ].join('\n')
   : 'Hello Arathi, I would like to enquire about Rangoli Mats.';
  const whatsapp=`https://wa.me/${(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER||'919052345402').replace(/\\D/g,'')}?text=${encodeURIComponent(whatsappMessage)}`;
  return <><header style={{background:'#8b3150',color:'white',padding:'14px 0'}}><div className="wrap" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}><a href="#home" style={{fontSize:23,fontWeight:800}}>🌸 Rangoli Mats</a><nav style={{display:'flex',gap:18,fontWeight:600}}><a href="#shop">Shop</a><a href="#about">About</a><a href="#contact">Contact</a><a href="#cart">Cart ({count})</a></nav></div></header>
