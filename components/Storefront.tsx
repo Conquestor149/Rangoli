@@ -38,8 +38,17 @@ export default function Storefront(){
    '',
    'Please confirm availability and the order.'
   ].join('\n');
-  const url=`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER||'919052345402'}?text=${encodeURIComponent(message)}`;
-  window.open(url,'_blank','noopener,noreferrer');
+  const whatsappNumber=(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER||'919052345402').replace(/\\D/g,'');
+  const url=`https://api.whatsapp.com/send?phone=${whatsappNumber}&text=${encodeURIComponent(message)}`;
+  // Use a temporary link click to make the new tab open directly from the user's click.
+  const link=document.createElement('a');
+  link.href=url;
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+  link.style.display='none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
  }
  async function submitOrder(e:React.FormEvent){e.preventDefault();if(submitting)return;if(!lines.length){setNotice('Your cart is empty. Please add a product before placing an order.');return;}setSubmitting(true);setNotice('Submitting order…');const payload={customer,items:lines.map(p=>({product_id:p.product_id,quantity:p.quantity})),payment_method:customer.payment_method};try{const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json().catch(()=>({error:'The server returned an unreadable response. Please try again.'}));if(!r.ok)throw new Error(d.error||`Order could not be submitted (HTTP ${r.status}).`);setNotice(`Thank you! Your order ${d.order_number} has been received successfully. We will contact you by phone or WhatsApp shortly to confirm the order and payment details. Please keep your order number for reference.`);setCart({});setShowCheckout(false);}catch(err){setNotice(err instanceof Error?err.message:'Something went wrong. Please try again.');}finally{setSubmitting(false);}}
  const whatsapp=`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER||'919052345402'}?text=${encodeURIComponent('Hello Arathi, I would like to enquire about Rangoli Mats.')}`;
