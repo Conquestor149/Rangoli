@@ -34,6 +34,12 @@ export async function POST(req: NextRequest) {
     if (!c.address?.trim()) {
       return NextResponse.json({ error: 'Please enter your delivery address.' }, { status: 400 });
     }
+    if (!c.email?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) {
+      return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
+    }
+    if (!['UPI / Bank Transfer', 'Cash / mutually agreed method'].includes(String(body.payment_method || ''))) {
+      return NextResponse.json({ error: 'Please select a payment method.' }, { status: 400 });
+    }
     if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: 'Your cart is empty. Please add a product before placing an order.' }, { status: 400 });
     }
@@ -87,7 +93,7 @@ export async function POST(req: NextRequest) {
       .insert({
         customer_name: c.name.trim(),
         mobile: c.mobile!.trim(),
-        email: c.email?.trim() || null,
+        email: c.email.trim(),
         address: c.address.trim(),
         city: c.city?.trim() || null,
         state: c.state?.trim() || null,
@@ -110,7 +116,7 @@ export async function POST(req: NextRequest) {
         subtotal,
         discount,
         final_amount: finalAmount,
-        payment_method: body.payment_method || 'UPI / Bank Transfer',
+        payment_method: body.payment_method,
         payment_status: 'Pending',
         order_status: 'New Order',
         customer_notes: c.notes?.trim() || '',
@@ -164,7 +170,7 @@ export async function POST(req: NextRequest) {
             from,
             to: c.email,
             subject: `Order received: ${orderNumber}`,
-            text: `Hello ${c.name},\\n\\nThank you for your order. We have received ${orderNumber}. Total: ₹${finalAmount}. We will contact you to confirm the order and offline payment details.\\n\\nRangoli Mats`,
+            text: `Hello ${c.name},\\n\\nThank you for your order. Your order has been received successfully.\\n\\nORDER DETAILS\\nOrder number: ${orderNumber}\\n\\nCUSTOMER DETAILS\\nName: ${c.name}\\nPhone: ${c.mobile}\\nEmail: ${c.email}\\nDelivery address: ${c.address}\\nCity: ${c.city || '-'}\\nState: ${c.state || '-'}\\nPIN code: ${c.pincode || '-'}\\nPayment method: ${body.payment_method}\\n\\nITEMS ORDERED\\n${detail}\\n\\nSubtotal: ₹${subtotal.toFixed(2)}\\nDiscount: ₹${discount.toFixed(2)}\\nOrder total: ₹${finalAmount.toFixed(2)}\\n\\nWe will contact you to confirm the order and offline payment details.\\n\\nThank you,\\nRangoli Mats`,
           });
           if (customerResult.error) {
             console.error('Resend rejected customer order confirmation:', customerResult.error);
