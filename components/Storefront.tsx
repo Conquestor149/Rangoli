@@ -12,44 +12,6 @@ export default function Storefront(){
  const lines=products.filter(p=>cart[p.product_id]>0).map(p=>{const q=cart[p.product_id],unit=p.special_quantity&&p.special_price&&q>=p.special_quantity?p.special_price:p.regular_price;return {...p,quantity:q,unit,total:q*unit}});
  const subtotal=lines.reduce((a,p)=>a+p.total,0);const discount=subtotal>5000?subtotal*.10:subtotal>2500?subtotal*.05:0;const total=subtotal-discount;const count=Object.values(cart).reduce((a,b)=>a+b,0);
  const add=(id:string)=>setCart(c=>({...c,[id]:(c[id]||0)+1}));
- function sendOrderToWhatsApp(){
-  const form=document.getElementById('checkout-form') as HTMLFormElement|null;
-  if(!form?.reportValidity())return;
-  if(!lines.length){setNotice('Your cart is empty. Please add a product before sending your order.');return;}
-  const itemDetails=lines.map(p=>`• ${p.product_id} - ${p.product_name} (${p.size}) | Qty: ${p.quantity} | ${money(p.total)}`).join('\n');
-  const address=[customer.address,customer.city,customer.state,customer.pincode].filter(Boolean).join(', ');
-  const message=[
-   'Hello Rangoli Mats, I would like to place the following order:',
-   '',
-   'CUSTOMER DETAILS',
-   `Name: ${customer.name}`,
-   `Phone: ${customer.mobile}`,
-   `Email: ${customer.email}`,
-   `Delivery address: ${address}`,
-   `Payment preference: ${customer.payment_method}`,
-   `Special instructions: ${customer.notes.trim()||'None'}`,
-   '',
-   'ORDER ITEMS',
-   itemDetails,
-   '',
-   `Subtotal: ${money(subtotal)}`,
-   `Discount: ${money(discount)}`,
-   `ORDER TOTAL: ${money(total)}`,
-   '',
-   'Please confirm availability and the order.'
-  ].join('\n');
-  const whatsappNumber=(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER||'919052345402').replace(/\\D/g,'');
-  const url=`https://api.whatsapp.com/send?phone=${whatsappNumber}&text=${encodeURIComponent(message)}`;
-  // Use a temporary link click to make the new tab open directly from the user's click.
-  const link=document.createElement('a');
-  link.href=url;
-  link.target='_blank';
-  link.rel='noopener noreferrer';
-  link.style.display='none';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
- }
  async function submitOrder(e:React.FormEvent){e.preventDefault();if(submitting)return;if(!lines.length){setNotice('Your cart is empty. Please add a product before placing an order.');return;}setSubmitting(true);setNotice('Submitting order…');const payload={customer,items:lines.map(p=>({product_id:p.product_id,quantity:p.quantity})),payment_method:customer.payment_method};try{const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json().catch(()=>({error:'The server returned an unreadable response. Please try again.'}));if(!r.ok)throw new Error(d.error||`Order could not be submitted (HTTP ${r.status}).`);setNotice(`Thank you! Your order ${d.order_number} has been received successfully. We will contact you by phone or WhatsApp shortly to confirm the order and payment details. Please keep your order number for reference.`);setCart({});setShowCheckout(false);}catch(err){setNotice(err instanceof Error?err.message:'Something went wrong. Please try again.');}finally{setSubmitting(false);}}
  const whatsapp=`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER||'919052345402'}?text=${encodeURIComponent('Hello Arathi, I would like to enquire about Rangoli Mats.')}`;
  return <><header style={{background:'#8b3150',color:'white',padding:'14px 0'}}><div className="wrap" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}><a href="#home" style={{fontSize:23,fontWeight:800}}>🌸 Rangoli Mats</a><nav style={{display:'flex',gap:18,fontWeight:600}}><a href="#shop">Shop</a><a href="#about">About</a><a href="#contact">Contact</a><a href="#cart">Cart ({count})</a></nav></div></header>
@@ -62,6 +24,6 @@ export default function Storefront(){
  <section id="contact" style={{background:'#8b3150',color:'white',padding:'35px 0'}}><div className="wrap" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:20,flexWrap:'wrap'}}><div><h2>Let’s make your occasion colourful!</h2><p>Contact Arathi for product enquiries and orders.</p><p>WhatsApp: 9052345402</p></div><a className="btn" style={{background:'#25a65a'}} href={whatsapp} target="_blank" rel="noreferrer">Chat on WhatsApp</a></div></section></main>
  <footer style={{textAlign:'center',padding:18,color:'#806f73'}}>© {new Date().getFullYear()} Rangoli Mats · Handmade with love</footer>
  {notice&&<div role="status" style={{position:'fixed',bottom:18,left:'50%',transform:'translateX(-50%)',background:'#35242b',color:'white',padding:16,borderRadius:12,zIndex:20,maxWidth:'90%',textAlign:'center'}}>{notice}<button onClick={()=>setNotice('')} style={{marginLeft:12,color:'#ffd'}} aria-label="Dismiss">✕</button></div>}
- {showCheckout&&<div style={{position:'fixed',inset:0,background:'#160b0dcc',zIndex:30,overflowY:'auto',padding:15}}><div className="card" style={{maxWidth:650,margin:'25px auto',padding:24}}><div style={{display:'flex',justifyContent:'space-between'}}><h2 style={{color:'#8b3150',marginTop:0}}>Checkout</h2><button onClick={()=>setShowCheckout(false)}>✕</button></div><p className="muted">Order total: <b>{money(total)}</b>. Payment will be arranged offline.</p><form onSubmit={submitOrder} style={{display:'grid',gap:12}}>{[['name','Customer name'],['mobile','Mobile number'],['email','Email address'],['address','Delivery address'],['city','City'],['state','State'],['pincode','PIN code']].map(([k,label])=><label key={k}>{label}{k==='address'?<textarea className="field" required value={customer[k as keyof typeof customer]} onChange={e=>setCustomer(c=>({...c,[k]:e.target.value}))}/>:<input className="field" required type={k==='email'?'email':k==='mobile'?'tel':'text'} value={customer[k as keyof typeof customer]} onChange={e=>setCustomer(c=>({...c,[k]:e.target.value}))}/>}</label>)}<label>Payment preference<select className="field" required value={customer.payment_method} onChange={e=>setCustomer(c=>({...c,payment_method:e.target.value}))}><option value="" disabled>Select payment method</option><option>UPI / Bank Transfer</option><option>Cash / mutually agreed method</option></select></label><label>Special instructions<textarea className="field" value={customer.notes} onChange={e=>setCustomer(c=>({...c,notes:e.target.value}))}/></label><button className="btn" type="button" onClick={sendOrderToWhatsApp} style={{background:"#25a65a",width:"100%"}}>Send Order via WhatsApp</button><p className="muted" style={{fontSize:12,margin:"-4px 0 0"}}>WhatsApp will open with your order details. Please press Send in WhatsApp to share your order with us.</p><button className="btn secondary" type="submit" disabled={submitting} style={{opacity:submitting?0.65:1,cursor:submitting?"wait":"pointer"}}>{submitting?"Placing order…":"Place Order on Website"}</button></form></div></div>}
+ {showCheckout&&<div style={{position:'fixed',inset:0,background:'#160b0dcc',zIndex:30,overflowY:'auto',padding:15}}><div className="card" style={{maxWidth:650,margin:'25px auto',padding:24}}><div style={{display:'flex',justifyContent:'space-between'}}><h2 style={{color:'#8b3150',marginTop:0}}>Checkout</h2><button onClick={()=>setShowCheckout(false)}>✕</button></div><p className="muted">Order total: <b>{money(total)}</b>. Payment will be arranged offline.</p><form onSubmit={submitOrder} style={{display:'grid',gap:12}}>{[['name','Customer name'],['mobile','Mobile number'],['email','Email address'],['address','Delivery address'],['city','City'],['state','State'],['pincode','PIN code']].map(([k,label])=><label key={k}>{label}{k==='address'?<textarea className="field" required value={customer[k as keyof typeof customer]} onChange={e=>setCustomer(c=>({...c,[k]:e.target.value}))}/>:<input className="field" required type={k==='email'?'email':k==='mobile'?'tel':'text'} value={customer[k as keyof typeof customer]} onChange={e=>setCustomer(c=>({...c,[k]:e.target.value}))}/>}</label>)}<label>Payment preference<select className="field" required value={customer.payment_method} onChange={e=>setCustomer(c=>({...c,payment_method:e.target.value}))}><option value="" disabled>Select payment method</option><option>UPI / Bank Transfer</option><option>Cash / mutually agreed method</option></select></label><label>Special instructions<textarea className="field" value={customer.notes} onChange={e=>setCustomer(c=>({...c,notes:e.target.value}))}/></label><button className="btn secondary" type="submit" disabled={submitting} style={{opacity:submitting?0.65:1,cursor:submitting?"wait":"pointer"}}>{submitting?"Placing order…":"Place Order on Website"}</button></form></div></div>}
  </>;
 }
