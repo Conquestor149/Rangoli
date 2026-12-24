@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminDb } from '@/lib/supabase';
+import { adminDb, supabase } from '@/lib/supabase';
 import { Resend } from 'resend';
 
 export const dynamic = 'force-dynamic';
@@ -45,14 +45,14 @@ export async function POST(req: NextRequest) {
 
     const db = adminDb();
     const ids = [...new Set(items.map((item) => String(item.product_id)))];
-    const { data: dbProducts, error: productError } = await db
+    const { data: dbProducts, error: productError } = await supabase
       .from('products')
       .select('product_id, product_name, size, regular_price, special_quantity, special_price, availability')
       .in('product_id', ids);
 
     if (productError) {
       console.error('Order product lookup failed:', productError);
-      throw new Error('We could not verify the products in your cart. Please try again.');
+      throw new Error(`We could not verify the products in your cart: ${productError.message}`);
     }
     if (!dbProducts || dbProducts.length !== ids.length) {
       return NextResponse.json({ error: 'One or more selected products could not be found. Please refresh the shop and try again.' }, { status: 400 });
