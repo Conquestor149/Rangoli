@@ -181,6 +181,8 @@ export async function POST(req: NextRequest) {
                 <tr><td style="padding:6px 0;color:#777;vertical-align:top;">Address</td><td>${esc(address)}</td></tr>
                 <tr><td style="padding:6px 0;color:#777;">Payment</td><td>${esc(body.payment_method)}</td></tr>
               </table>
+              <h2 style="font-size:16px;margin:24px 0 8px;">Special instructions</h2>
+              <div style="padding:12px 14px;background:#fffaf3;border:1px solid #f0e4d5;border-radius:8px;font-size:14px;line-height:1.6;white-space:pre-wrap;">${esc(c.notes?.trim() || 'No special instructions provided.')}</div>
               <h2 style="font-size:16px;margin:24px 0 8px;">Items ordered</h2>
               <table role="presentation" style="width:100%;font-size:14px;border-collapse:collapse;">
                 <thead><tr style="background:#faf6f1;"><th style="padding:10px;text-align:left;">Product</th><th style="padding:10px;">Qty</th><th style="padding:10px;text-align:right;">Amount</th></tr></thead>
@@ -196,8 +198,8 @@ export async function POST(req: NextRequest) {
             <div style="padding:16px 28px;background:#faf6f1;color:#777;font-size:12px;">Thank you for choosing Rangoli Mats.</div>
           </div>
         </div>`;
-      const ownerText = `NEW ORDER RECEIVED\nOrder number: ${orderNumber}\n\nCUSTOMER DETAILS\nName: ${c.name}\nPhone: ${c.mobile}\nEmail: ${c.email}\nAddress: ${address}\nPayment: ${body.payment_method}\n\nITEMS ORDERED\n${detail}\n\nSubtotal: ${money(subtotal)}\nDiscount: ${money(discount)}\nOrder total: ${money(finalAmount)}`;
-      const customerText = `Hello ${c.name},\n\nThank you for your order. We have received it successfully.\n\nORDER NUMBER: ${orderNumber}\n\nCUSTOMER DETAILS\nName: ${c.name}\nPhone: ${c.mobile}\nEmail: ${c.email}\nDelivery address: ${address}\nPayment method: ${body.payment_method}\n\nITEMS ORDERED\n${detail}\n\nSubtotal: ${money(subtotal)}\nDiscount: ${money(discount)}\nOrder total: ${money(finalAmount)}\n\nWe will contact you to confirm your order and offline payment details.\n\nThank you,\nRangoli Mats`;
+      const ownerText = `NEW ORDER RECEIVED\nOrder number: ${orderNumber}\n\nCUSTOMER DETAILS\nName: ${c.name}\nPhone: ${c.mobile}\nEmail: ${c.email}\nAddress: ${address}\nPayment: ${body.payment_method}\nSpecial instructions: ${c.notes?.trim() || 'None'}\n\nITEMS ORDERED\n${detail}\n\nSubtotal: ${money(subtotal)}\nDiscount: ${money(discount)}\nOrder total: ${money(finalAmount)}`;
+      const customerText = `Hello ${c.name},\n\nThank you for your order. We have received it successfully.\n\nORDER NUMBER: ${orderNumber}\n\nCUSTOMER DETAILS\nName: ${c.name}\nPhone: ${c.mobile}\nEmail: ${c.email}\nDelivery address: ${address}\nPayment method: ${body.payment_method}\nSpecial instructions: ${c.notes?.trim() || 'None'}\n\nITEMS ORDERED\n${detail}\n\nSubtotal: ${money(subtotal)}\nDiscount: ${money(discount)}\nOrder total: ${money(finalAmount)}\n\nWe will contact you to confirm your order and offline payment details.\n\nThank you,\nRangoli Mats`;
 
       try {
         const ownerResult = await resend.emails.send({
@@ -208,6 +210,7 @@ export async function POST(req: NextRequest) {
           html: htmlEmail('New order received', 'A new order has been placed through the Rangoli Mats website.', false),
         });
         if (ownerResult.error) console.error('Resend rejected owner order notification:', ownerResult.error);
+        else console.info('Owner order notification accepted by Resend:', { id: ownerResult.data?.id, to: process.env.ORDER_NOTIFICATION_EMAIL });
         else console.info('Owner order notification accepted by Resend:', ownerResult.data?.id);
       } catch (emailError) {
         console.error('Owner order notification failed:', emailError);
@@ -222,6 +225,7 @@ export async function POST(req: NextRequest) {
           html: htmlEmail('Order confirmation', `Hello ${esc(c.name)}, thank you for placing your order. We have received it successfully.`, true),
         });
         if (customerResult.error) console.error('Resend rejected customer order confirmation:', customerResult.error);
+        else console.info('Customer order confirmation accepted by Resend:', { id: customerResult.data?.id, to: c.email });
         else console.info('Customer order confirmation accepted by Resend:', customerResult.data?.id);
       } catch (emailError) {
         console.error('Customer order confirmation failed:', emailError);
